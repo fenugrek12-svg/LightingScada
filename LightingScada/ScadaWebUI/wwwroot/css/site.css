@@ -1,0 +1,87 @@
+html { font-size: 14px; position: relative; min-height: 100%; }
+@media (min-width: 768px) { html { font-size: 15px; } }
+body { margin-bottom: 60px; background: #f3f5f8; }
+.footer { position: absolute; bottom: 0; width: 100%; line-height: 50px; font-size: .85rem; }
+
+/* ── Навігація та годинник (ЛР7) ── */
+.scada-nav { background: #14213d; }
+.scada-clock { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.1; }
+.scada-clock b { font-family: Consolas, monospace; font-size: 1.2rem; color: #ffd166; }
+.scada-clock small { color: #c9d2e3; font-size: .8rem; }
+
+/* ── Календар (ЛР7) ── */
+.cal { border-collapse: collapse; text-align: center; background: #fff; width: 100%;
+       box-shadow: 0 2px 8px rgba(0,0,0,.08); border: 1px solid #dee2e6; }
+.cal caption { caption-side: top; text-align: center; font-weight: 600; color: #14213d;
+               padding: 6px; background: #e2e8f0; }
+.cal th, .cal td { padding: 4px; border: 1px solid #e9ecef; font-size: .85rem; }
+.cal th { background: #f0f4f8; color: #486581; }
+.cal td.weekend { color: #d62839; }
+.cal td.today { background: #27ab83; color: #fff; font-weight: 700; }
+
+/* ── Мнемосхема ── */
+.mnemo-wrap { display: flex; gap: 20px; align-items: flex-start; flex-wrap: wrap; }
+.mnemo-main { flex: 1 1 720px; min-width: 0; }
+.mnemo-side { flex: 0 0 290px; }
+
+.mnemo-strip { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.strip-card { flex: 1 1 200px; display: flex; gap: 12px; align-items: center; background: #fff;
+              border: 1px solid #dee2e6; border-radius: 10px; padding: 10px 14px; }
+.strip-card.alarm { border: 2px solid #dc3545; background: #fff0f1; animation: blink 1s infinite alternate; }
+.strip-label { font-size: .78rem; color: #6c757d; }
+.strip-value { font-size: 1.5rem; font-weight: 700; font-family: Consolas, monospace; }
+.strip-hint { font-size: .7rem; color: #8a94a6; }
+.sky-icon { font-size: 2rem; }
+
+.building { display: grid; gap: 6px; padding: 6px; background: #3d4a5c; border-radius: 12px;
+            grid-template-columns: 1fr 1fr; grid-template-rows: 250px 190px;
+            grid-template-areas: "office meeting" "corridor corridor"; }
+@media (max-width: 700px) {
+    .building { grid-template-columns: 1fr; grid-template-rows: auto;
+                grid-template-areas: "office" "meeting" "corridor"; }
+}
+
+.room { position: relative; border-radius: 6px; padding: 10px 12px 26px; color: #e9eef6;
+        background: #1b2437; transition: background .8s ease; overflow: hidden; border: 3px solid transparent; }
+.room.dark-text { color: #1f2933; }
+.room.alarm { border-color: #dc3545; animation: blink 1s infinite alternate; }
+.room .window { position: absolute; top: 0; left: 20%; right: 20%; height: 6px; background: #7cc6fe;
+                border-bottom: 2px solid #3a7ca5; }
+.room-glow { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .6s;
+             background: radial-gradient(circle at 50% 40%, rgba(255,214,102,.55), transparent 65%); }
+.room.lit .room-glow { opacity: 1; }
+
+.room-head { position: relative; display: flex; justify-content: space-between; align-items: center; margin-top: 4px; }
+.room-name { font-weight: 700; font-size: 1.1rem; }
+.mode-badge { font-size: .7rem; font-weight: 700; padding: 2px 8px; border-radius: 10px; background: #0d6efd; color: #fff; }
+.mode-badge.manual { background: #fd7e14; }
+
+.room-body { position: relative; display: flex; gap: 18px; align-items: center; margin-top: 10px; }
+.lamp { width: 64px; height: 64px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+        background: rgba(0,0,0,.25); flex-shrink: 0; }
+.bulb { width: 34px; height: 34px; border-radius: 50%; background: #5c6675; border: 3px solid #2b3340; transition: all .4s; }
+.room.lit .bulb { background: #ffd166; border-color: #f4a261; box-shadow: 0 0 25px 10px rgba(255,209,102,.8); }
+
+.lux-box { font-family: Consolas, monospace; }
+.lux-value { font-size: 2rem; font-weight: 700; }
+.lux-unit { font-size: 1rem; opacity: .8; }
+.presence, .lamp-state { font-size: .9rem; }
+.presence-dot { display: inline-block; width: 11px; height: 11px; border-radius: 50%; background: #8a94a6; vertical-align: middle; }
+.presence-dot.on { background: #2ecc71; box-shadow: 0 0 6px #2ecc71; }
+
+.reason { position: relative; font-size: .75rem; opacity: .85; margin-top: 8px; min-height: 1.1em; }
+.room-controls { position: relative; display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+.topic-hint { position: absolute; bottom: 4px; left: 12px; font-size: .65rem; opacity: .55; font-family: Consolas, monospace; }
+
+.legend { display: flex; flex-wrap: wrap; gap: 18px; font-size: .8rem; color: #52606d; }
+.legend-swatch { display: inline-block; width: 14px; height: 14px; border-radius: 3px; vertical-align: middle; }
+.legend-swatch.lit { background: #ffd166; }
+.legend-swatch.alarm { background: #dc3545; }
+
+.side-card { background: #fff; border: 1px solid #dee2e6; border-radius: 10px; padding: 12px; margin-bottom: 12px; }
+.side-card h6 { font-weight: 700; margin-bottom: 8px; }
+.alarm-item { border-left: 4px solid #dc3545; background: #fff0f1; padding: 6px 8px; margin-bottom: 6px; border-radius: 4px; }
+
+.filter-bar { background: #fff; border: 1px solid #dee2e6; border-radius: 10px; padding: 10px; margin-left: 0; margin-right: 0; }
+
+@keyframes blink { from { box-shadow: 0 0 0 rgba(220,53,69,0); } to { box-shadow: 0 0 14px rgba(220,53,69,.9); } }

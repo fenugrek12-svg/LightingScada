@@ -1,0 +1,37 @@
+@model IReadOnlyList<ScadaWebUI.Notifications.INotificationChannel>
+@{
+    ViewData["Title"] = "Сповіщення";
+}
+
+<h2 class="mb-3">Канали сповіщень</h2>
+
+<table class="table table-bordered bg-white shadow-sm w-auto">
+    <thead class="table-dark"><tr><th>Канал</th><th>Стан</th></tr></thead>
+    <tbody>
+        @foreach (var c in Model)
+        {
+            <tr>
+                <td>@c.Name</td>
+                <td>
+                    @if (c.IsConfigured)
+                    {
+                        <span class="badge bg-success">налаштовано</span>
+                    }
+                    else
+                    {
+                        <span class="badge bg-secondary">не налаштовано</span>
+                    }
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+<p class="small text-muted">
+    Сповіщення надсилаються лише при зміні стану: «норма → аварія» та «аварія → норма».
+    Токен бота і ChatId зберігаються в user-secrets, а не в коді.
+</p>
+
+<form method="post" asp-action="Test">
+    <button type="submit" class="btn btn-primary">Надіслати тестове повідомлення</button>
+</form>

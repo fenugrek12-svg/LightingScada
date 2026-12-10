@@ -1,0 +1,10 @@
+@page
+@model AccessDeniedModel
+@{
+    ViewData["Title"] = "Доступ заборонено";
+}
+<div class="alert alert-danger mt-4">
+    <h4>Доступ заборонено</h4>
+    <p class="mb-0">Ваша роль не має прав на цю сторінку або операцію. Зверніться до адміністратора.</p>
+</div>
+<a asp-area="" asp-controller="Home" asp-action="Index">← На мнемосхему</a>

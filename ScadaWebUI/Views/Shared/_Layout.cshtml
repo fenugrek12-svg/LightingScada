@@ -1,0 +1,97 @@
+@inject Microsoft.AspNetCore.Authorization.IAuthorizationService Auth
+@{
+    bool signedIn = User.Identity?.IsAuthenticated ?? false;
+    bool canConfigure = signedIn && (await Auth.AuthorizeAsync(User, Policies.CanConfigure)).Succeeded;
+    bool isAdmin = signedIn && User.IsInRole(AppRoles.Admin);
+    string controller = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
+    string Active(string name) => controller == name ? "active fw-semibold" : "";
+}
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] — SCADA Освітлення</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body>
+    <header>
+        <nav class="navbar navbar-expand-lg navbar-dark scada-nav mb-3">
+            <div class="container-fluid">
+                <a class="navbar-brand fw-bold" asp-controller="Home" asp-action="Index">💡 SCADA Освітлення</a>
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav"
+                        aria-controls="mainNav" aria-expanded="false" aria-label="Меню">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+                <div class="collapse navbar-collapse" id="mainNav">
+                    @if (signedIn)
+                    {
+                        <ul class="navbar-nav me-auto">
+                            <li class="nav-item"><a class="nav-link @Active("Home")" asp-controller="Home" asp-action="Index">Мнемосхема</a></li>
+                            <li class="nav-item"><a class="nav-link @Active("Trends")" asp-controller="Trends" asp-action="Index">Тренди</a></li>
+                            <li class="nav-item"><a class="nav-link @Active("History")" asp-controller="History" asp-action="Index">Історія</a></li>
+                            <li class="nav-item"><a class="nav-link @Active("Journal")" asp-controller="Journal" asp-action="Index">Журнал</a></li>
+                            @if (canConfigure)
+                            {
+                                <li class="nav-item"><a class="nav-link @Active("Settings")" asp-controller="Settings" asp-action="Index">Уставки і межі</a></li>
+                                <li class="nav-item"><a class="nav-link @Active("Notifications")" asp-controller="Notifications" asp-action="Index">Сповіщення</a></li>
+                            }
+                            @if (isAdmin)
+                            {
+                                <li class="nav-item"><a class="nav-link @Active("Users")" asp-controller="Users" asp-action="Index">Користувачі</a></li>
+                            }
+                        </ul>
+                    }
+                    else
+                    {
+                        <div class="me-auto"></div>
+                    }
+
+                    <div class="scada-clock me-3">
+                        <b id="clock-time">@DateTime.Now.ToString("HH:mm:ss")</b>
+                        <small id="clock-date">@DateTime.Now.ToString("dddd, d MMMM yyyy 'р.'", new System.Globalization.CultureInfo("uk-UA"))</small>
+                    </div>
+
+                    <partial name="_LoginPartial" />
+                </div>
+            </div>
+        </nav>
+    </header>
+
+    <div class="container-fluid px-4">
+        <main role="main" class="pb-3">
+            @if (TempData["Message"] is string msg)
+            {
+                <div class="alert alert-success py-2">@msg</div>
+            }
+            @if (TempData["Error"] is string err)
+            {
+                <div class="alert alert-danger py-2">@err</div>
+            }
+            @RenderBody()
+        </main>
+    </div>
+
+    <footer class="border-top footer text-muted">
+        <div class="container-fluid px-4">
+            &copy; 2026 — SCADA автоматизованої системи освітлення будівлі (варіант 4)
+        </div>
+    </footer>
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Поточний час і дата (ЛР7)
+        function tickClock() {
+            const now = new Date();
+            document.getElementById('clock-time').textContent = now.toLocaleTimeString('uk-UA');
+            document.getElementById('clock-date').textContent = now.toLocaleDateString('uk-UA', {
+                weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+            });
+        }
+        setInterval(tickClock, 1000);
+    </script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

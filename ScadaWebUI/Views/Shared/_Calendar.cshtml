@@ -1,0 +1,41 @@
+@* Календар поточного місяця (ЛР7) *@
+@{
+    var uk = new System.Globalization.CultureInfo("uk-UA");
+    DateTime today = DateTime.Today;
+    DateTime first = new DateTime(today.Year, today.Month, 1);
+    int offset = ((int)first.DayOfWeek + 6) % 7; // понеділок — перший день тижня
+    int days = DateTime.DaysInMonth(today.Year, today.Month);
+    string[] names = { "Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Нд" };
+}
+<table class="cal">
+    <caption>@uk.TextInfo.ToTitleCase(today.ToString("MMMM yyyy", uk))</caption>
+    <thead>
+        <tr>@foreach (var n in names) { <th>@n</th> }</tr>
+    </thead>
+    <tbody>
+        @{
+            int cell = 0;
+        }
+        <tr>
+            @for (int i = 0; i < offset; i++, cell++)
+            {
+                <td></td>
+            }
+            @for (int day = 1; day <= days; day++, cell++)
+            {
+                if (cell > 0 && cell % 7 == 0)
+                {
+                    @:</tr><tr>
+                }
+                bool weekend = cell % 7 >= 5;
+                string css = (day == today.Day ? "today " : "") + (weekend ? "weekend" : "");
+                <td class="@css">@day</td>
+            }
+            @while (cell % 7 != 0)
+            {
+                <td></td>
+                cell++;
+            }
+        </tr>
+    </tbody>
+</table>

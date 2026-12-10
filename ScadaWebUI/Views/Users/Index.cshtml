@@ -1,0 +1,42 @@
+@model List<UserRoleRow>
+@{
+    ViewData["Title"] = "Користувачі";
+}
+
+<h2 class="mb-3">Користувачі та ролі</h2>
+
+<table class="table table-bordered bg-white shadow-sm align-middle">
+    <thead class="table-dark"><tr><th>Email</th><th>Поточна роль</th><th>Змінити роль</th></tr></thead>
+    <tbody>
+        @foreach (var u in Model)
+        {
+            <tr>
+                <td>@u.Email</td>
+                <td>@(string.IsNullOrEmpty(u.Role) ? "—" : AppRoles.DisplayName(u.Role))</td>
+                <td>
+                    <form method="post" asp-action="SetRole" class="d-flex gap-2">
+                        <input type="hidden" name="id" value="@u.Id" />
+                        <select name="role" class="form-select form-select-sm w-auto">
+                            @foreach (var r in AppRoles.All)
+                            {
+                                <option value="@r" selected="@(r == u.Role)">@AppRoles.DisplayName(r)</option>
+                            }
+                        </select>
+                        <button type="submit" class="btn btn-sm btn-warning">Зберегти</button>
+                    </form>
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+<div class="card shadow-sm w-auto">
+    <div class="card-body small">
+        <b>Права ролей:</b>
+        <ul class="mb-0">
+            <li><b>Оператор</b> — мнемосхема, ручне керування світильниками, історія, тренди, журнал аварій і команд.</li>
+            <li><b>Технічний спеціаліст</b> — усе, що оператор, + уставки автоматики, аварійні межі, перевірка сповіщень.</li>
+            <li><b>Адміністратор</b> — усе + керування ролями та журнал входів.</li>
+        </ul>
+    </div>
+</div>

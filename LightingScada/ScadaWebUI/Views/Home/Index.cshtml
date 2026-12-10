@@ -1,0 +1,266 @@
+@inject Microsoft.AspNetCore.Authorization.IAuthorizationService Auth
+@{
+    ViewData["Title"] = "Мнемосхема";
+    bool canControl = (await Auth.AuthorizeAsync(User, Policies.CanControl)).Succeeded;
+}
+
+<div class="d-flex flex-wrap align-items-baseline gap-3 mb-3">
+    <h2 class="mb-0">Мнемосхема: автоматизована система освітлення будівлі</h2>
+    <span id="badge-mqtt" class="badge bg-secondary">MQTT: …</span>
+    <span id="badge-sim" class="badge bg-secondary">Симулятор: …</span>
+</div>
+
+@Html.AntiForgeryToken()
+
+<div class="mnemo-wrap">
+    <section class="mnemo-main">
+
+        <!-- Зовнішні умови та споживання -->
+        <div class="mnemo-strip">
+            <div class="strip-card">
+                <div id="sky-icon" class="sky-icon">☀️</div>
+                <div>
+                    <div class="strip-label">Модельний час доби</div>
+                    <div class="strip-value" id="sim-time">--:--</div>
+                </div>
+            </div>
+            <div class="strip-card">
+                <div>
+                    <div class="strip-label">Денне світло надворі (довідково)</div>
+                    <div class="strip-value"><span id="outdoor-lux">--</span> <small>лк</small></div>
+                </div>
+            </div>
+            <div class="strip-card" id="power-card">
+                <div>
+                    <div class="strip-label">Споживана потужність освітлення</div>
+                    <div class="strip-value"><span id="power-value">--</span> <small>Вт</small></div>
+                    <div class="strip-hint">межа: <span id="power-limit">--</span> Вт · <span class="font-monospace">@Topics.TotalPower</span></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- План будівлі -->
+        <div class="building">
+            @foreach (var zone in BuildingLayout.Zones)
+            {
+                <div class="room" data-zone="@zone.Id" style="grid-area: @zone.Id">
+                    @if (zone.WindowFactor > 0.055)
+                    {
+                        <div class="window" title="Вікно"></div>
+                    }
+                    <div class="room-glow"></div>
+
+                    <div class="room-head">
+                        <span class="room-name">@zone.Name</span>
+                        <span class="mode-badge">—</span>
+                    </div>
+
+                    <div class="room-body">
+                        <div class="lamp" title="LED-світильник @zone.LampPowerW Вт"><div class="bulb"></div></div>
+
+                        <div class="room-values">
+                            <div class="lux-box">
+                                <span class="lux-value">--</span> <span class="lux-unit">лк</span>
+                            </div>
+                            <div class="presence"><span class="presence-dot"></span> <span class="presence-text">присутність: —</span></div>
+                            <div class="lamp-state">Світильник: <b>—</b></div>
+                        </div>
+                    </div>
+
+                    <div class="reason" title="Причина останнього перемикання">&nbsp;</div>
+
+                    @if (canControl)
+                    {
+                        <div class="room-controls">
+                            <button type="button" class="btn btn-sm btn-warning" data-action="on">Увімкнути</button>
+                            <button type="button" class="btn btn-sm btn-dark" data-action="off">Вимкнути</button>
+                            <button type="button" class="btn btn-sm btn-outline-primary" data-action="auto">Авто</button>
+                        </div>
+                    }
+                    <div class="topic-hint">@Topics.Illuminance(zone.Id)</div>
+                </div>
+            }
+        </div>
+
+        <div class="legend mt-2">
+            <span><span class="legend-swatch lit"></span> світильник увімкнено</span>
+            <span><span class="presence-dot on"></span> є люди (датчик присутності)</span>
+            <span><b>АВТО</b> — керує автоматика за уставками, <b>РУЧНИЙ</b> — керує оператор</span>
+            <span><span class="legend-swatch alarm"></span> аварія</span>
+        </div>
+    </section>
+
+    <aside class="mnemo-side">
+        <div class="side-card">
+            <h6>Активні аварії</h6>
+            <div id="alarm-list" class="small text-muted">Немає</div>
+        </div>
+
+        <div class="side-card">
+            <h6>Уставки автоматики</h6>
+            <ul class="list-unstyled small mb-2">
+                <li>Увімкнути, якщо є люди і освітленість &lt; <b id="sp-on">--</b> лк</li>
+                <li>Вимкнути, якщо денного світла &gt; <b id="sp-off">--</b> лк</li>
+                <li>або людей немає довше <b id="sp-delay">--</b> с</li>
+            </ul>
+            @if ((await Auth.AuthorizeAsync(User, Policies.CanConfigure)).Succeeded)
+            {
+                <a class="btn btn-sm btn-outline-secondary" asp-controller="Settings" asp-action="Index">Змінити уставки</a>
+            }
+        </div>
+
+        @if (canControl)
+        {
+            <form method="post" asp-action="Save" class="mb-3">
+                <button type="submit" class="btn btn-success w-100">Зберегти зріз показань у БД</button>
+            </form>
+        }
+
+        <partial name="_Calendar" />
+    </aside>
+</div>
+
+<div class="toast-container position-fixed bottom-0 end-0 p-3">
+    <div id="cmd-toast" class="toast align-items-center border-0" role="status" aria-live="polite">
+        <div class="d-flex">
+            <div class="toast-body" id="cmd-toast-text"></div>
+            <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Закрити"></button>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const token = document.querySelector('input[name="__RequestVerificationToken"]').value;
+
+        // Колір кімнати залежить від освітленості: темна — синя, світла — тепла біла.
+        function roomColor(lux) {
+            const t = Math.max(0, Math.min(1, (lux ?? 0) / 600));
+            const dark = [27, 36, 55], light = [255, 248, 225];
+            const c = dark.map((d, i) => Math.round(d + (light[i] - d) * t));
+            return { bg: `rgb(${c.join(',')})`, darkText: t > 0.45 };
+        }
+
+        function setText(id, value) {
+            const el = document.getElementById(id);
+            if (el) el.textContent = value;
+        }
+
+        function renderZone(z) {
+            const room = document.querySelector(`.room[data-zone="${z.id}"]`);
+            if (!room) return;
+
+            const color = roomColor(z.lux);
+            room.style.background = color.bg;
+            room.classList.toggle('dark-text', color.darkText);
+            room.classList.toggle('lit', z.lampOn === true);
+            room.classList.toggle('alarm', z.luxAlarm);
+
+            room.querySelector('.lux-value').textContent = z.lux == null ? '--' : Math.round(z.lux);
+
+            const dot = room.querySelector('.presence-dot');
+            dot.classList.toggle('on', z.presence === true);
+            room.querySelector('.presence-text').textContent =
+                z.presence == null ? 'присутність: —' : (z.presence ? 'є люди' : 'людей немає');
+
+            room.querySelector('.lamp-state b').textContent =
+                z.lampOn == null ? '—' : (z.lampOn ? 'УВІМК' : 'ВИМК');
+
+            const badge = room.querySelector('.mode-badge');
+            badge.textContent = z.mode === 'Manual' ? 'РУЧНИЙ' : (z.mode === 'Auto' ? 'АВТО' : '—');
+            badge.classList.toggle('manual', z.mode === 'Manual');
+
+            room.querySelector('.reason').textContent = z.reason ? `${z.changedAt} — ${z.reason}` : ' ';
+        }
+
+        function renderAlarms(alarms) {
+            const box = document.getElementById('alarm-list');
+            if (!alarms.length) {
+                box.className = 'small text-muted';
+                box.textContent = 'Немає';
+                return;
+            }
+            box.className = 'small';
+            box.innerHTML = '';
+            alarms.forEach(a => {
+                const div = document.createElement('div');
+                div.className = 'alarm-item';
+                div.innerHTML = '<b></b><br><span></span><br><small></small>';
+                div.querySelector('b').textContent = a.title;
+                div.querySelector('span').textContent = a.text;
+                div.querySelector('small').textContent = 'з ' + a.since;
+                box.appendChild(div);
+            });
+        }
+
+        async function refresh() {
+            try {
+                const res = await fetch('/Home/State', { cache: 'no-store' });
+                if (res.redirected || res.status === 401) { window.location.reload(); return; }
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                const s = await res.json();
+
+                const mqtt = document.getElementById('badge-mqtt');
+                mqtt.textContent = s.mqttConnected ? 'MQTT: підключено' : 'MQTT: немає зв\'язку';
+                mqtt.className = 'badge ' + (s.mqttConnected ? 'bg-success' : 'bg-danger');
+
+                const sim = document.getElementById('badge-sim');
+                sim.textContent = s.simulatorOnline ? 'Симулятор: дані надходять' : 'Симулятор: даних немає';
+                sim.className = 'badge ' + (s.simulatorOnline ? 'bg-success' : 'bg-warning text-dark');
+
+                setText('sim-time', s.simTime ?? '--:--');
+                setText('outdoor-lux', s.outdoorLux == null ? '--' : Math.round(s.outdoorLux));
+                document.getElementById('sky-icon').textContent = (s.outdoorLux ?? 0) > 0 ? '☀️' : '🌙';
+
+                setText('power-value', s.power == null ? '--' : s.power.toFixed(0));
+                setText('power-limit', s.powerLimit ?? '—');
+                document.getElementById('power-card').classList.toggle('alarm', s.powerAlarm);
+
+                setText('sp-on', s.settings.luxOnBelow);
+                setText('sp-off', s.settings.luxOffAbove);
+                setText('sp-delay', s.settings.offDelaySeconds);
+
+                s.zones.forEach(renderZone);
+                renderAlarms(s.alarms);
+            } catch (e) {
+                console.error('Помилка оновлення мнемосхеми:', e);
+            }
+        }
+
+        function showToast(text, ok) {
+            const toast = document.getElementById('cmd-toast');
+            toast.className = 'toast align-items-center border-0 text-white ' + (ok ? 'bg-success' : 'bg-danger');
+            document.getElementById('cmd-toast-text').textContent = text;
+            bootstrap.Toast.getOrCreateInstance(toast, { delay: 3000 }).show();
+        }
+
+        async function sendCommand(zoneId, action) {
+            try {
+                const res = await fetch('/Home/Command', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/x-www-form-urlencoded',
+                        'RequestVerificationToken': token
+                    },
+                    body: new URLSearchParams({ zoneId, action })
+                });
+                if (res.status === 403) { showToast('Недостатньо прав для керування.', false); return; }
+                const r = await res.json();
+                showToast(r.message, r.success);
+                setTimeout(refresh, 400);
+            } catch (e) {
+                showToast('Помилка надсилання команди: ' + e.message, false);
+            }
+        }
+
+        document.querySelectorAll('.room-controls button').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const zoneId = btn.closest('.room').dataset.zone;
+                sendCommand(zoneId, btn.dataset.action);
+            });
+        });
+
+        refresh();
+        setInterval(refresh, 2000);
+    </script>
+}

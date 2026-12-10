@@ -1,0 +1,223 @@
+@{
+    ViewData["Title"] = "Тренди";
+}
+
+<h2 class="mb-3">Тренди параметрів</h2>
+
+<div class="row g-2 align-items-end mb-3 filter-bar">
+    <div class="col-md-3">
+        <label class="form-label small mb-0">Параметр</label>
+        <select id="signal" class="form-select form-select-sm">
+            @foreach (var z in BuildingLayout.Zones)
+            {
+                <option value="@z.Id">Освітленість і світильник — @z.Name</option>
+            }
+            <option value="power">Споживана потужність освітлення</option>
+        </select>
+    </div>
+    <div class="col-md-2">
+        <label class="form-label small mb-0">Період</label>
+        <select id="period" class="form-select form-select-sm">
+            <option value="10">10 хвилин</option>
+            <option value="30" selected>30 хвилин</option>
+            <option value="60">1 година</option>
+            <option value="360">6 годин</option>
+            <option value="1440">24 години</option>
+            <option value="custom">Свій період…</option>
+        </select>
+    </div>
+    <div class="col-md-2 custom-range d-none">
+        <label class="form-label small mb-0">Від</label>
+        <input type="datetime-local" id="from" class="form-control form-control-sm" />
+    </div>
+    <div class="col-md-2 custom-range d-none">
+        <label class="form-label small mb-0">До</label>
+        <input type="datetime-local" id="to" class="form-control form-control-sm" />
+    </div>
+    <div class="col-md-3 d-flex gap-3 align-items-center">
+        <button id="load" class="btn btn-sm btn-primary">Побудувати</button>
+        <div class="form-check form-switch mb-0">
+            <input class="form-check-input" type="checkbox" id="auto" checked />
+            <label class="form-check-label small" for="auto">оновлювати кожні 10 с</label>
+        </div>
+    </div>
+</div>
+
+<div class="card shadow-sm">
+    <div class="card-body">
+        <div id="trend-error" class="alert alert-warning d-none"></div>
+        <div style="height: 420px"><canvas id="trend"></canvas></div>
+        <div class="small text-muted mt-2">
+            Жовта ступінчаста лінія — стан світильника (увімк/вимк), сіра — присутність людей,
+            червоні смуги — періоди аварій, пунктир — аварійна межа.
+            <span id="trend-summary"></span>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/lib/chartjs/chart.umd.js"></script>
+    <script>
+        const fmtTime = ms => new Date(ms).toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        const fmtDateTime = ms => new Date(ms).toLocaleString('uk-UA');
+        let chart = null;
+        let alarmBands = [];
+
+        // Плагін: малює червоні смуги періодів аварій під графіком
+        const alarmBandsPlugin = {
+            id: 'alarmBands',
+            beforeDatasetsDraw(c) {
+                const { ctx, chartArea, scales } = c;
+                ctx.save();
+                ctx.fillStyle = 'rgba(220, 53, 69, 0.15)';
+                alarmBands.forEach(b => {
+                    const x1 = Math.max(scales.x.getPixelForValue(b.from), chartArea.left);
+                    const x2 = Math.min(scales.x.getPixelForValue(b.to), chartArea.right);
+                    if (x2 > x1) ctx.fillRect(x1, chartArea.top, x2 - x1, chartArea.bottom - chartArea.top);
+                });
+                ctx.restore();
+            }
+        };
+
+        function buildUrl() {
+            const p = new URLSearchParams({ signal: document.getElementById('signal').value });
+            const period = document.getElementById('period').value;
+            if (period === 'custom') {
+                const from = document.getElementById('from').value;
+                const to = document.getElementById('to').value;
+                if (from) p.set('from', from);
+                if (to) p.set('to', to);
+            } else {
+                p.set('minutes', period);
+            }
+            return '/Trends/Data?' + p.toString();
+        }
+
+        async function load() {
+            const err = document.getElementById('trend-error');
+            err.classList.add('d-none');
+
+            let d;
+            try {
+                const res = await fetch(buildUrl(), { cache: 'no-store' });
+                if (res.redirected) { window.location.reload(); return; }
+                d = await res.json();
+                if (!res.ok) throw new Error(d.error || ('HTTP ' + res.status));
+            } catch (e) {
+                err.textContent = 'Не вдалося завантажити дані: ' + e.message;
+                err.classList.remove('d-none');
+                return;
+            }
+
+            alarmBands = d.alarms;
+            const isZone = d.lamp.length > 0 || d.presence.length > 0 || document.getElementById('signal').value !== 'power';
+
+            const datasets = [{
+                label: `${d.title}, ${d.unit}`,
+                data: d.analog,
+                borderColor: '#0d6efd',
+                backgroundColor: 'rgba(13,110,253,0.08)',
+                fill: true,
+                pointRadius: 0,
+                borderWidth: 2,
+                tension: 0.2,
+                yAxisID: 'y'
+            }];
+
+            const limit = d.limitLow ?? d.limitHigh;
+            if (limit != null && d.analog.length > 0) {
+                datasets.push({
+                    label: `Аварійна межа: ${limit} ${d.unit}${d.limitOnlyWhenLampOn ? ' (при увімкненій лампі)' : ''}`,
+                    data: [{ x: d.from, y: limit }, { x: d.to, y: limit }],
+                    borderColor: '#dc3545',
+                    borderDash: [6, 4],
+                    borderWidth: 1.5,
+                    pointRadius: 0,
+                    yAxisID: 'y'
+                });
+            }
+
+            if (isZone) {
+                datasets.push({
+                    label: 'Світильник (1 — увімк)',
+                    data: d.lamp,
+                    borderColor: '#f0ad00',
+                    backgroundColor: 'rgba(255,193,7,0.25)',
+                    stepped: true,
+                    fill: true,
+                    pointRadius: 0,
+                    borderWidth: 2,
+                    yAxisID: 'state'
+                });
+                datasets.push({
+                    label: 'Присутність (1 — є люди)',
+                    data: d.presence.map(p => ({ x: p.x, y: p.y * 0.5 })),
+                    borderColor: '#6c757d',
+                    stepped: true,
+                    pointRadius: 0,
+                    borderWidth: 1.5,
+                    yAxisID: 'state'
+                });
+            }
+
+            const options = {
+                animation: false,
+                maintainAspectRatio: false,
+                parsing: false,
+                interaction: { mode: 'nearest', axis: 'x', intersect: false },
+                scales: {
+                    x: {
+                        type: 'linear', min: d.from, max: d.to,
+                        ticks: { callback: v => fmtTime(v), maxTicksLimit: 10 }
+                    },
+                    y: { beginAtZero: true, title: { display: true, text: d.unit } },
+                    state: {
+                        display: isZone, position: 'right', min: 0, max: 3,
+                        grid: { drawOnChartArea: false },
+                        ticks: { stepSize: 1, callback: v => v === 1 ? 'УВІМК' : (v === 0 ? 'ВИМК' : '') }
+                    }
+                },
+                plugins: {
+                    tooltip: {
+                        callbacks: {
+                            title: items => items.length ? fmtDateTime(items[0].parsed.x) : '',
+                            label: item => {
+                                if (item.dataset.yAxisID === 'state') {
+                                    const on = item.parsed.y > 0;
+                                    return item.dataset.label.startsWith('Світильник')
+                                        ? 'Світильник: ' + (on ? 'УВІМК' : 'ВИМК')
+                                        : 'Присутність: ' + (on ? 'є люди' : 'немає');
+                                }
+                                return `${item.dataset.label}: ${item.parsed.y.toFixed(0)}`;
+                            }
+                        }
+                    }
+                }
+            };
+
+            if (chart) chart.destroy();
+            chart = new Chart(document.getElementById('trend'), {
+                type: 'line',
+                data: { datasets },
+                options,
+                plugins: [alarmBandsPlugin]
+            });
+
+            const onPoints = d.lamp.filter(p => p.y > 0).length;
+            const lampShare = d.lamp.length ? Math.round(100 * onPoints / d.lamp.length) : null;
+            document.getElementById('trend-summary').textContent =
+                ` Точок: ${d.analog.length}. Аварій за період: ${d.alarms.length}.` +
+                (lampShare != null ? ` Світильник горів ≈${lampShare}% часу.` : '');
+        }
+
+        document.getElementById('period').addEventListener('change', e => {
+            document.querySelectorAll('.custom-range').forEach(el => el.classList.toggle('d-none', e.target.value !== 'custom'));
+            if (e.target.value === 'custom') document.getElementById('auto').checked = false;
+        });
+        document.getElementById('load').addEventListener('click', load);
+        document.getElementById('signal').addEventListener('change', load);
+
+        setInterval(() => { if (document.getElementById('auto').checked) load(); }, 10000);
+        load();
+    </script>
+}

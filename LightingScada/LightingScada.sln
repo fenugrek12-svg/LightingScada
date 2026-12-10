@@ -1,0 +1,34 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LightingScada.Core", "LightingScada.Core\LightingScada.Core.csproj", "{1FA2AF4F-A3DA-44B3-8A1C-786D2891733D}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LightingSimulator", "LightingSimulator\LightingSimulator.csproj", "{DD9449B1-29A2-475E-B043-F45C30C9B8BB}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ScadaWebUI", "ScadaWebUI\ScadaWebUI.csproj", "{C9654D36-8F1A-4DAE-B4C3-217A3AAAF435}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{1FA2AF4F-A3DA-44B3-8A1C-786D2891733D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{1FA2AF4F-A3DA-44B3-8A1C-786D2891733D}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{1FA2AF4F-A3DA-44B3-8A1C-786D2891733D}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{1FA2AF4F-A3DA-44B3-8A1C-786D2891733D}.Release|Any CPU.Build.0 = Release|Any CPU
+		{DD9449B1-29A2-475E-B043-F45C30C9B8BB}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{DD9449B1-29A2-475E-B043-F45C30C9B8BB}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{DD9449B1-29A2-475E-B043-F45C30C9B8BB}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{DD9449B1-29A2-475E-B043-F45C30C9B8BB}.Release|Any CPU.Build.0 = Release|Any CPU
+		{C9654D36-8F1A-4DAE-B4C3-217A3AAAF435}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C9654D36-8F1A-4DAE-B4C3-217A3AAAF435}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C9654D36-8F1A-4DAE-B4C3-217A3AAAF435}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C9654D36-8F1A-4DAE-B4C3-217A3AAAF435}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal

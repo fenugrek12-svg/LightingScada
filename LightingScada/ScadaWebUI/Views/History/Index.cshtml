@@ -1,0 +1,94 @@
+@model HistoryViewModel
+@{
+    ViewData["Title"] = "Історія показань";
+    string? fromText = Model.From?.ToString("yyyy-MM-ddTHH:mm");
+    string? toText = Model.To?.ToString("yyyy-MM-ddTHH:mm");
+}
+
+<h2 class="mb-3">Історія показань (база даних)</h2>
+
+<form method="get" class="row g-2 align-items-end mb-3 filter-bar">
+    <div class="col-md-4">
+        <label class="form-label small mb-0">Параметр</label>
+        <select name="topic" class="form-select form-select-sm">
+            <option value="">Усі параметри</option>
+            @foreach (var s in SignalCatalog.All)
+            {
+                <option value="@s.Topic" selected="@(s.Topic == Model.Topic)">@s.Name</option>
+            }
+        </select>
+    </div>
+    <div class="col-md-3">
+        <label class="form-label small mb-0">Від</label>
+        <input type="datetime-local" name="from" value="@fromText" class="form-control form-control-sm" />
+    </div>
+    <div class="col-md-3">
+        <label class="form-label small mb-0">До</label>
+        <input type="datetime-local" name="to" value="@toText" class="form-control form-control-sm" />
+    </div>
+    <div class="col-md-2 d-flex gap-2">
+        <button type="submit" class="btn btn-sm btn-primary flex-fill">Показати</button>
+        <a asp-action="Index" class="btn btn-sm btn-outline-secondary">Скинути</a>
+    </div>
+</form>
+
+<div class="d-flex justify-content-between align-items-center mb-2">
+    <span class="text-muted small">Знайдено записів: <b>@Model.TotalCount</b>. Автоматичний запис — кожні 10 с (SavedBy = auto).</span>
+    <a class="btn btn-sm btn-success" asp-action="ExportCsv"
+       asp-route-topic="@Model.Topic" asp-route-from="@fromText" asp-route-to="@toText">⬇ Експорт у CSV</a>
+</div>
+
+<table class="table table-sm table-striped table-bordered align-middle bg-white shadow-sm">
+    <thead class="table-dark">
+        <tr>
+            <th style="width: 170px">Дата і час</th>
+            <th>Параметр</th>
+            <th class="text-end" style="width: 130px">Значення</th>
+            <th style="width: 90px">Одиниця</th>
+            <th style="width: 160px">Хто зберіг</th>
+        </tr>
+    </thead>
+    <tbody>
+        @if (Model.Samples.Count == 0)
+        {
+            <tr><td colspan="5" class="text-center text-muted">Немає даних за обраними умовами</td></tr>
+        }
+        @foreach (var s in Model.Samples)
+        {
+            var info = SignalCatalog.Find(s.Topic);
+            <tr>
+                <td class="font-monospace small">@s.MeasuredAtUtc.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss")</td>
+                <td>@(info?.Name ?? s.Topic)<br /><small class="text-muted font-monospace">@s.Topic</small></td>
+                <td class="text-end fw-semibold">
+                    @if (info?.Kind == SignalKind.Discrete)
+                    {
+                        @info.FormatValue(s.Value)
+                    }
+                    else
+                    {
+                        @s.Value.ToString("0.#")
+                    }
+                </td>
+                <td>@(info?.UnitText ?? s.Unit)</td>
+                <td class="small">@s.SavedBy</td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+@if (Model.TotalPages > 1)
+{
+    <nav>
+        <ul class="pagination pagination-sm">
+            <li class="page-item @(Model.Page <= 1 ? "disabled" : "")">
+                <a class="page-link" asp-action="Index" asp-route-page="@(Model.Page - 1)"
+                   asp-route-topic="@Model.Topic" asp-route-from="@fromText" asp-route-to="@toText">‹ Новіші</a>
+            </li>
+            <li class="page-item disabled"><span class="page-link">Сторінка @Model.Page з @Model.TotalPages</span></li>
+            <li class="page-item @(Model.Page >= Model.TotalPages ? "disabled" : "")">
+                <a class="page-link" asp-action="Index" asp-route-page="@(Model.Page + 1)"
+                   asp-route-topic="@Model.Topic" asp-route-from="@fromText" asp-route-to="@toText">Старіші ›</a>
+            </li>
+        </ul>
+    </nav>
+}

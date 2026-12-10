@@ -1,0 +1,82 @@
+@model JournalViewModel
+@{
+    ViewData["Title"] = "Журнал";
+    string Tab(string name) => Model.Tab == name ? "active" : "";
+}
+
+<h2 class="mb-3">Журнал подій</h2>
+
+<ul class="nav nav-tabs mb-3">
+    <li class="nav-item"><a class="nav-link @Tab("alarms")" asp-route-tab="alarms">Аварії</a></li>
+    <li class="nav-item"><a class="nav-link @Tab("actions")" asp-route-tab="actions">Дії користувачів і команди</a></li>
+    @if (Model.CanSeeLogins)
+    {
+        <li class="nav-item"><a class="nav-link @Tab("logins")" asp-route-tab="logins">Входи в систему</a></li>
+    }
+</ul>
+
+@if (Model.Tab == "alarms")
+{
+    <table class="table table-sm table-bordered bg-white shadow-sm align-middle">
+        <thead class="table-dark">
+            <tr><th style="width:170px">Час</th><th style="width:110px">Подія</th><th>Аварія</th><th>Деталі</th></tr>
+        </thead>
+        <tbody>
+            @if (Model.Alarms.Count == 0)
+            {
+                <tr><td colspan="4" class="text-center text-muted">Аварій не зафіксовано</td></tr>
+            }
+            @foreach (var a in Model.Alarms)
+            {
+                <tr class="@(a.IsRaised ? "table-danger" : "table-success")">
+                    <td class="font-monospace small">@a.TimeUtc.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss")</td>
+                    <td class="fw-bold">@(a.IsRaised ? "АВАРІЯ" : "НОРМА")</td>
+                    <td>@a.Title</td>
+                    <td class="small">@a.Message</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+else if (Model.Tab == "actions")
+{
+    <table class="table table-sm table-bordered bg-white shadow-sm align-middle">
+        <thead class="table-dark">
+            <tr><th style="width:170px">Час</th><th style="width:220px">Користувач</th><th style="width:140px">Тип</th><th>Дія</th></tr>
+        </thead>
+        <tbody>
+            @if (Model.Actions.Count == 0)
+            {
+                <tr><td colspan="4" class="text-center text-muted">Записів немає</td></tr>
+            }
+            @foreach (var a in Model.Actions)
+            {
+                <tr>
+                    <td class="font-monospace small">@a.TimeUtc.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss")</td>
+                    <td>@a.UserName</td>
+                    <td><span class="badge bg-secondary">@a.Category</span></td>
+                    <td>@a.Details</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+else
+{
+    <table class="table table-sm table-bordered bg-white shadow-sm align-middle">
+        <thead class="table-dark">
+            <tr><th style="width:170px">Час</th><th>Користувач</th><th>Результат</th><th>IP-адреса</th></tr>
+        </thead>
+        <tbody>
+            @foreach (var e in Model.Logins)
+            {
+                <tr class="@(e.Succeeded ? "" : "table-danger")">
+                    <td class="font-monospace small">@e.TimeUtc.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss")</td>
+                    <td>@e.UserName</td>
+                    <td class="fw-bold">@e.Result</td>
+                    <td class="font-monospace">@e.IpAddress</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}

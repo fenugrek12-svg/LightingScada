@@ -1,0 +1,76 @@
+@model SettingsViewModel
+@{
+    ViewData["Title"] = "Уставки і аварійні межі";
+}
+
+<h2 class="mb-3">Уставки автоматики та аварійні межі</h2>
+
+<div class="row g-4">
+    <div class="col-lg-5">
+        <div class="card shadow-sm">
+            <div class="card-header fw-semibold">Уставки автоматичного режиму (керують світильниками)</div>
+            <div class="card-body">
+                <p class="small text-muted">
+                    Передаються симулятору через MQTT (<span class="font-monospace">@Topics.ControlSettings</span>, retain)
+                    і діють для всіх зон у режимі «Авто».
+                </p>
+                <form method="post" asp-action="UpdateControl">
+                    <div class="mb-3">
+                        <label class="form-label" for="luxOnBelow">Увімкнути світло, якщо є люди і освітленість нижче, лк</label>
+                        <input class="form-control" type="number" step="1" min="@ControlSettings.MinLux" max="@ControlSettings.MaxLux"
+                               id="luxOnBelow" name="luxOnBelow" value="@Model.Control.LuxOnBelow" required />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="luxOffAbove">Вимкнути світло, якщо денного світла більше, лк</label>
+                        <input class="form-control" type="number" step="1" min="@ControlSettings.MinLux" max="@ControlSettings.MaxLux"
+                               id="luxOffAbove" name="luxOffAbove" value="@Model.Control.LuxOffAbove" required />
+                        <div class="form-text">Має бути більшим за поріг увімкнення щонайменше на @ControlSettings.MinHysteresis лк — це гістерезис, щоб світло не блимало.</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="offDelaySeconds">Вимкнути, якщо людей немає довше, с</label>
+                        <input class="form-control" type="number" step="1" min="0" max="600"
+                               id="offDelaySeconds" name="offDelaySeconds" value="@Model.Control.OffDelaySeconds" required />
+                    </div>
+                    <button type="submit" class="btn btn-primary">Зберегти та передати симулятору</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="card shadow-sm">
+            <div class="card-header fw-semibold">Аварійні межі (лише сигналізують: підсвічування, журнал, Telegram)</div>
+            <div class="card-body">
+                <table class="table table-sm align-middle">
+                    <thead>
+                        <tr><th>Параметр</th><th style="width:110px">Мін.</th><th style="width:110px">Макс.</th><th></th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var l in Model.Limits)
+                        {
+                            string unit = l.Unit == "lx" ? "лк" : l.Unit == "W" ? "Вт" : l.Unit;
+                            <tr>
+                                <td>
+                                    <b>@l.Name</b>, @unit
+                                    <div class="small text-muted">@l.Description</div>
+                                    <div class="small text-muted font-monospace">@l.Topic</div>
+                                </td>
+                                <td colspan="3">
+                                    <form method="post" asp-action="UpdateLimit" class="d-flex gap-2">
+                                        <input type="hidden" name="id" value="@l.Id" />
+                                        <input class="form-control form-control-sm" style="width:100px" name="low" placeholder="—"
+                                               value="@l.Low?.ToString(System.Globalization.CultureInfo.InvariantCulture)" />
+                                        <input class="form-control form-control-sm" style="width:100px" name="high" placeholder="—"
+                                               value="@l.High?.ToString(System.Globalization.CultureInfo.InvariantCulture)" />
+                                        <button type="submit" class="btn btn-sm btn-warning">Зберегти</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+                <p class="small text-muted mb-0">Порожнє поле — межа не контролюється. Аварія фіксується, якщо порушення триває 2 вимірювання поспіль.</p>
+            </div>
+        </div>
+    </div>
+</div>
